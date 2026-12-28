@@ -57,14 +57,27 @@ resources/js/db-console/DbConsole.jsx  (the module root)
   └─ save / share  ──► POST endpoints.saved / share ──► QueryStore
 ```
 
+**One connection per request.** `resolveActive()` opens the selected connection
+(`Connection::payload()`: identity plus `driver` and `dialect`, which need the
+server version). Every other configured connection is listed with
+`Connection::identity()`, which reads config only. Never call `payload()` or
+`dialect()` in a loop over the configured connections on a web request: an app
+with a database per tenant would open them all at once.
+
+A database that cannot be reached answers through `Connection::dialect()`, which
+every endpoint asks for before its first query: it reports the driver's exception
+to the app's log and throws `SqlGuardException` with `guard.unreachable`, which
+names the database but not the host or user. The JSON endpoints return it as 422.
+The page returns 200 with `fatal`, and `connection` (and its entry in
+`connections`) keeps its identity plus `error`, so the toolbar can switch away.
+
 The initial Inertia payload is assembled in `DbConsoleController::payload()`
-(`src/Http/Controllers/DbConsoleController.php:268`). It carries the **shallow**
+(`src/Http/Controllers/DbConsoleController.php`). It carries the **shallow**
 schema tree only; a table's columns, indexes and FKs are fetched lazily per table
 via `endpoints.table`, and the grid's actual rows come from `endpoints.rows`
 (`RowReader`) a page at a time — see [introspection](introspection.md) and
 [the server-driven grid](#server-driven-grid-rowreader) below. Endpoint URLs are
-resolved server-side with `route()` and handed to the page under `endpoints`
-(line 276) — the JS never builds a URL from a route name.
+resolved server-side with `route()` and handed to the page under `endpoints` — the JS never builds a URL from a route name.
 
 Every JSON call from the module goes through `sendJson()`
 (`resources/js/db-console/lib.js:287`), which never throws on non-2xx: callers

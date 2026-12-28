@@ -6,6 +6,8 @@ namespace Phattarachai\DbConsole\Support;
 
 use Illuminate\Database\Connection as DatabaseConnection;
 use Illuminate\Support\Facades\DB;
+use PDOException;
+use Phattarachai\DbConsole\Exceptions\SqlGuardException;
 use Phattarachai\DbConsole\Exceptions\UnsupportedDriverException;
 use Phattarachai\DbConsole\Support\Dialects\Dialect;
 
@@ -93,11 +95,13 @@ final class Connection
     /**
      * The engine-specific half of every read, write and catalog query. Asking
      * for it connects, because MariaDB behind the `mysql` driver is only known
-     * from the server version.
+     * from the server version. Every endpoint asks for it before its first
+     * query, so this is also where a database that cannot be reached turns into
+     * a message the browser may see.
      */
     public function dialect(): Dialect
     {
-        return $this->dialect ??= Dialect::for($this->db());
+        return $this->dialect ??= Dialect::for($this->reachable());
     }
 
     /**
@@ -120,29 +124,73 @@ final class Connection
     }
 
     /**
-     * The toolbar payload — connection identity plus the driver version, read
-     * only after the guard has passed.
+     * What the connection menu shows for every configured connection, known from
+     * config alone. It must never connect: an app can list one database per
+     * tenant, and opening the console would otherwise open them all.
      *
      * `label` is the configured label, falling back to the database name, so the
      * toolbar pill shows what the app owner named the connection.
+     *
+     * @return array{key: string, name: string, label: string, database: string, mode: string, confirmWrites: bool}
+     */
+    public function identity(): array
+    {
+        $database = $this->db()->getDatabaseName();
+
+        return [
+            'key' => $this->key,
+            'name' => $this->name,
+            'label' => $this->label ?? $database,
+            'database' => $database,
+            'mode' => $this->mode,
+            'confirmWrites' => $this->confirmWrites,
+        ];
+    }
+
+    /**
+     * The toolbar payload — connection identity plus the driver version, read
+     * only after the guard has passed. Connects, so it is only for the
+     * connection in use.
      *
      * @return array{key: string, name: string, label: string, database: string, driver: string, dialect: string, mode: string, confirmWrites: bool}
      */
     public function payload(): array
     {
-        $connection = $this->db();
         $dialect = $this->dialect();
 
         return [
-            'key' => $this->key,
-            'name' => $this->name,
-            'label' => $this->label ?? $connection->getDatabaseName(),
-            'database' => $connection->getDatabaseName(),
-            'driver' => $dialect->serverLabel($connection),
+            ...$this->identity(),
+            'driver' => $dialect->serverLabel($this->db()),
             'dialect' => $dialect->name(),
-            'mode' => $this->mode,
-            'confirmWrites' => $this->confirmWrites,
         ];
+    }
+
+    /**
+     * The safe message for a database that cannot be reached. The driver's own
+     * message names the host and user, so it goes to the app's log instead.
+     */
+    public function unreachable(PDOException $exception): SqlGuardException
+    {
+        report($exception);
+
+        return new SqlGuardException(
+            (string) __('db-console::guard.unreachable', ['database' => $this->db()->getDatabaseName()]),
+            previous: $exception,
+        );
+    }
+
+    /** The Laravel connection, opened. */
+    private function reachable(): DatabaseConnection
+    {
+        $connection = $this->db();
+
+        try {
+            $connection->getPdo();
+        } catch (PDOException $exception) {
+            throw $this->unreachable($exception);
+        }
+
+        return $connection;
     }
 
     /**

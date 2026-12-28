@@ -14,6 +14,7 @@ return [
     'blocked_function' => 'บล็อก :function() เพราะทำงานนอกทรานแซกชัน',
     'open_transaction' => 'การเชื่อมต่ออยู่ในทรานแซกชันอยู่แล้ว จึงบังคับให้อ่านอย่างเดียวไม่ได้',
     'failed' => 'รันคำสั่งไม่สำเร็จ',
+    'unreachable' => 'เชื่อมต่อฐานข้อมูล :database ไม่ได้',
 
     'hidden_table' => 'ตาราง :table ถูกซ่อนไว้',
     'unknown_table' => 'ไม่พบตาราง :table',

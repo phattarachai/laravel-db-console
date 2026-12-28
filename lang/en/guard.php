@@ -14,6 +14,7 @@ return [
     'blocked_function' => ':function() is blocked — it acts outside the transaction.',
     'open_transaction' => 'The connection is already inside a transaction, so this read cannot be made read-only.',
     'failed' => 'The statement could not be run.',
+    'unreachable' => 'Could not reach the database :database.',
 
     'hidden_table' => 'The table :table is hidden.',
     'unknown_table' => 'There is no table named :table.',

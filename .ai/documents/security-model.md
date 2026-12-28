@@ -160,7 +160,7 @@ an edited statement, or another user's token can never replay a confirmation. Th
 owner is the authenticated user id, or `session:<id>` for a guest install.
 
 The controller decides when a handshake is required: `needsConfirmation()`
-(`DbConsoleController.php:360`) for SQL writes on a `confirm_writes` connection,
+(`DbConsoleController::needsConfirmation()`) for SQL writes on a `confirm_writes` connection,
 and in `row()` a write when `confirmWrites` **or** the action is `delete`.
 
 ## RowWriter — single-row safety

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Inertia\Inertia;
 use Inertia\Response;
+use PDOException;
 use Phattarachai\DbConsole\Exceptions\SqlGuardException;
 use Phattarachai\DbConsole\Exceptions\UnsupportedDriverException;
 use Phattarachai\DbConsole\Support\ConfirmToken;
@@ -267,12 +268,12 @@ final class DbConsoleController extends Controller
      */
     private function payload(?string $key): array
     {
-        $connections = $this->connectionPayloads();
-        $active = $this->resolveActive($key, $connections);
+        $active = $this->resolveActive($key);
+        $connections = $this->connectionPayloads($active['payload']);
 
         $base = [
             'connections' => $connections,
-            'connection' => $active['payload'],
+            'connection' => $active['payload'] ?? $connections[0] ?? null,
             'endpoints' => [
                 'query' => route('db-console.query'),
                 'explain' => route('db-console.explain'),
@@ -303,26 +304,44 @@ final class DbConsoleController extends Controller
         }
 
         try {
+            $schemas = new SchemaInspector($active['connection'])->tree();
+        } catch (PDOException $exception) {
             return [
                 ...$base,
-                'schemas' => new SchemaInspector($active['connection'])->tree(),
-                'favorites' => $this->favorites->all($active['connection']->key),
+                'schemas' => [],
+                'favorites' => [],
+                'fatal' => $active['connection']->unreachable($exception)->getMessage(),
             ];
-        } catch (UnsupportedDriverException $exception) {
-            return [...$base, 'schemas' => [], 'favorites' => [], 'fatal' => $exception->getMessage()];
         }
+
+        return [
+            ...$base,
+            'schemas' => $schemas,
+            'favorites' => $this->favorites->all($active['connection']->key),
+        ];
     }
 
     /**
-     * @return list<array{key: string, name: string, label: string, database: string, driver: string, dialect: string, mode: string, confirmWrites: bool}|array{key: string, label: string, error: string}>
+     * Every configured connection for the menu. Only the active one has been
+     * opened, so only it carries `driver` and `dialect`; the rest are listed from
+     * config and are never connected to.
+     *
+     * @param  array<string, mixed>|null  $active
+     * @return list<array<string, mixed>>
      */
-    private function connectionPayloads(): array
+    private function connectionPayloads(?array $active): array
     {
         $payloads = [];
 
         foreach (array_keys((array) config('db-console.connections', ['default' => []])) as $key) {
+            if ($active !== null && $active['key'] === (string) $key) {
+                $payloads[] = $active;
+
+                continue;
+            }
+
             try {
-                $payloads[] = Connection::resolve((string) $key)->payload();
+                $payloads[] = Connection::resolve((string) $key)->identity();
             } catch (UnsupportedDriverException $exception) {
                 $payloads[] = [
                     'key' => (string) $key,
@@ -336,19 +355,28 @@ final class DbConsoleController extends Controller
     }
 
     /**
-     * @param  list<array<string, mixed>>  $payloads
+     * The one connection the page opens. When its database cannot be reached the
+     * payload still names it, so the toolbar shows which one failed and the
+     * viewer can switch away.
+     *
      * @return array{connection: Connection|null, payload: array<string, mixed>|null, error: string|null}
      */
-    private function resolveActive(?string $key, array $payloads): array
+    private function resolveActive(?string $key): array
     {
         try {
             $connection = Connection::resolve($key !== null && $key !== '' ? $key : null);
+        } catch (UnsupportedDriverException $exception) {
+            return ['connection' => null, 'payload' => null, 'error' => $exception->getMessage()];
+        }
 
+        try {
             return ['connection' => $connection, 'payload' => $connection->payload(), 'error' => null];
         } catch (UnsupportedDriverException $exception) {
+            return ['connection' => null, 'payload' => null, 'error' => $exception->getMessage()];
+        } catch (SqlGuardException $exception) {
             return [
                 'connection' => null,
-                'payload' => $payloads[0] ?? null,
+                'payload' => [...$connection->identity(), 'error' => $exception->getMessage()],
                 'error' => $exception->getMessage(),
             ];
         }
