@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Phattarachai\DbConsole\DbConsole;
+use Phattarachai\DbConsole\Exceptions\SqlGuardException;
 use Phattarachai\DbConsole\Exceptions\UnsupportedDriverException;
 use Phattarachai\DbConsole\Support\Connection;
 use Throwable;
@@ -100,6 +101,9 @@ final class DoctorCommand extends Command
             return null;
         } catch (UnsupportedDriverException $exception) {
             return $exception->getMessage();
+        } catch (SqlGuardException $exception) {
+            // In the terminal the driver's own message is the useful one.
+            return $exception->getPrevious()?->getMessage() ?? $exception->getMessage();
         }
     }
 

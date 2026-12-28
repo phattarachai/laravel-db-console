@@ -160,7 +160,9 @@ typed confirmation**, whatever `confirm_writes` says, because it is one irrevers
 
 **Multiple connections** — list more than one in `connections` and a picker appears in the toolbar, each with its own
 mode badge and its configured `label`. A Postgres and a MySQL connection can sit side by side, and a read-only
-connection next to a writable one without either being able to affect the other.
+connection next to a writable one without either being able to affect the other. Only the selected connection is ever
+opened; the rest are listed from config, so an app with a database per tenant can list them all. A database that cannot
+be reached shows a message in place of its tables, and the picker still switches to the others.
 
 **Constant-cost page load** — opening the console reads object names, kinds and row counts, and nothing else: four
 queries and a few KB, whether the schema has ten tables or a thousand. A table's columns, indexes and foreign keys are

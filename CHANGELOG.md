@@ -7,6 +7,19 @@ Release notes are drafted automatically from merged pull requests and published 
 
 This file records anything released before that automation landed.
 
+## v1.1.2 — 2026-12-28
+
+### Fixed
+
+- **Opening the console connects to the selected database only.** It used to connect to every configured connection
+  to read its server version, so an app with a database per tenant opened one connection per tenant at once. The other
+  connections are now listed from config: their entries in the `connections` prop no longer carry `driver` and
+  `dialect`, which the menu never showed.
+- **A database that cannot be reached no longer breaks the page.** Selecting it shows "Could not reach the database …"
+  in place of the tables, and the picker still switches to the others. The table, rows, query, explain and row
+  endpoints answer 422 with the same message. The driver's own error, which names the host and user, goes to the app's
+  log.
+
 ## v1.1.1 — 2026-10-11
 
 ### Fixed

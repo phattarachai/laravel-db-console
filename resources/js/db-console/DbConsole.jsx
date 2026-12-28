@@ -40,7 +40,7 @@ import { useTableDetails } from './useTableDetails'
  * pass `strings` to localise it, e.g. from `lang/{locale}/ui.php`.
  *
  * @param {Array<{key: string, label?: string, database?: string, driver?: string, mode?: string, confirmWrites?: boolean, error?: string}>} [connections]
- *   every configured connection (a broken one carries `error` instead of metadata).
+ *   every configured connection. Only the live one carries `driver`; a broken one carries `error`.
  * @param {{key: string, name?: string, label?: string, database?: string, driver?: string, mode?: string, confirmWrites?: boolean} | null} [connection]
  *   the live connection — `null` when nothing could be opened (see `fatal`).
  * @param {Array<{name: string, tables: Array<{name: string, type: string, rowCount: number}>}>} [schemas]
